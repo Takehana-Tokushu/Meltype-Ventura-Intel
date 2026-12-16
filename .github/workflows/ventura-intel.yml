@@ -1,0 +1,66 @@
+name: Meltype v1.7.1 - Intel Ventura
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    env:
+      MELTYPE_VERSION: '1.7.1'
+      MACOSX_DEPLOYMENT_TARGET: '13.3'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: meltype/Meltype
+          ref: 53fa7851c7fe30602b20be3b33c3078b2cd71111
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: 10.0.x
+      - name: Verify Intel toolchain
+        run: |
+          test "$(uname -m)" = x86_64
+          sw_vers
+          swift --version
+          dotnet --version
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/bazel-cache
+            ~/mozc/src/third_party_cache
+          key: mozc-ventura-intel-v1.7.1
+      - name: Bazelisk
+        run: |
+          if ! command -v bazelisk >/dev/null; then brew install bazelisk; fi
+          command -v bazelisk
+      - name: Build Mozc helper
+        run: BAZEL="$(command -v bazelisk)" native/mozc/build-mozc-helper.sh "$HOME/mozc" "$HOME/bazel-cache"
+      - name: Build Meltype
+        working-directory: mac
+        run: ./build.sh --no-install
+      - name: Test native and Swift boundaries
+        run: |
+          python3 tools/test-native-boundaries.py mac/build/Meltype.app/Contents/Frameworks/libMeltypeNative.dylib
+          python3 tools/test-mac-boundaries.py mac/build/Meltype.app/Contents/Frameworks/libMeltypeNative.dylib
+          python3 tools/test-mac-events.py mac/build/Meltype.app/Contents/Frameworks/libMeltypeNative.dylib
+      - name: Verify architecture and package
+        run: |
+          app=mac/build/Meltype.app
+          lipo -verify_arch x86_64 "$app/Contents/MacOS/Meltype"
+          lipo -verify_arch x86_64 "$app/Contents/Frameworks/libMeltypeNative.dylib"
+          lipo -verify_arch x86_64 "$app/Contents/Resources/mozc/meltype_mozc_helper"
+          /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Contents/Info.plist"
+          bash mac/package.sh Meltype-1.7.1-mac-intel.zip
+          shasum -a 256 dist/Meltype-1.7.1-mac-intel.zip > dist/Meltype-1.7.1-mac-intel.zip.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Meltype-1.7.1-mac-intel
+          path: |
+            dist/Meltype-1.7.1-mac-intel.zip
+            dist/Meltype-1.7.1-mac-intel.zip.sha256
+          retention-days: 14
