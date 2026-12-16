@@ -51,9 +51,9 @@ jobs:
       - name: Verify architecture and package
         run: |
           app=mac/build/Meltype.app
-          lipo -verify_arch x86_64 "$app/Contents/MacOS/Meltype"
-          lipo -verify_arch x86_64 "$app/Contents/Frameworks/libMeltypeNative.dylib"
-          lipo -verify_arch x86_64 "$app/Contents/Resources/mozc/meltype_mozc_helper"
+          lipo "$app/Contents/MacOS/Meltype" -verify_arch x86_64
+          lipo "$app/Contents/Frameworks/libMeltypeNative.dylib" -verify_arch x86_64
+          lipo "$app/Contents/Resources/mozc/meltype_mozc_helper" -verify_arch x86_64
           /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Contents/Info.plist"
           bash mac/package.sh Meltype-1.7.1-mac-intel.zip
           shasum -a 256 dist/Meltype-1.7.1-mac-intel.zip > dist/Meltype-1.7.1-mac-intel.zip.sha256
